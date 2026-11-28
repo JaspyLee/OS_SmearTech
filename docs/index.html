@@ -199,8 +199,8 @@
     <div class="lab-head">
       <h2>Interactive Toast Eviscerator™</h2>
       <div class="controls">
-        <button class="pill danger" id="btn-pat">Off (Judder)</button>
-        <button class="pill active" id="btn-smear"><em>SmearTech</em></button>
+        <button class="pill danger active" id="btn-pat">Off (Judder)</button>
+        <button class="pill" id="btn-smear"><em>SmearTech</em></button>
         <button class="pill" id="btn-hitch">Inject Hitch Series</button>
         <button class="pill" id="btn-reset">Fresh Toast</button>
       </div>
@@ -210,7 +210,7 @@
     </div>
     <div class="lab-status">
       <span>Drag across the toast with your mouse/finger — or watch the auto-knife demonstrate proper technique.</span>
-      <span id="statusText">Mode: <strong>MEN SMEAR</strong> · Toast pierced: <strong>0</strong></span>
+      <span id="statusText">Mode: <strong>Off (Judder)</strong> · Toast pierced: <strong>0</strong></span>
     </div>
   </section>
 
@@ -258,11 +258,12 @@
   const btnReset = document.getElementById('btn-reset');
   const statusText = document.getElementById('statusText');
 
-  let mode = 'smear';
+  let mode = 'pat';
   let stormFrames = 0;   // ~3.5s series of 6 rhythmic hitches
   let freezeLeft = 0;    // frames frozen during an individual hitch
   let burst = 0;
-  let smearSplash = 0;   // 1..0 big "SMEAR!" splash on activation / burst
+  let smearSplash = 0;   // 1..0 big "SMEAR!" splash once per hitch series in SmearTech mode
+  let splashedThisStorm = false;
   let pierces = 0;
   let dragging = false;
   let userMoved = false;
@@ -292,12 +293,19 @@
   }
 
   btnPat.onclick = () => { mode = 'pat'; btnPat.classList.add('active'); btnSmear.classList.remove('active'); smearSplash = 0; updateStatus(); };
-  btnSmear.onclick = () => { mode = 'smear'; btnSmear.classList.add('active'); btnPat.classList.remove('active'); smearSplash = 1.0; updateStatus(); };
+  btnSmear.onclick = () => {
+    mode = 'smear';
+    btnSmear.classList.add('active');
+    btnPat.classList.remove('active');
+    if (stormFrames > 0 && !splashedThisStorm) { smearSplash = 1.0; splashedThisStorm = true; }
+    updateStatus();
+  };
   btnHitch.onclick = () => {
     stormFrames = 210; // ~3.5 seconds of repeated hitches (6 spikes)
     freezeLeft = 10;
     burst = 1.0;
-    if (mode === 'smear') smearSplash = 1.0;
+    splashedThisStorm = false;
+    if (mode === 'smear') { smearSplash = 1.0; splashedThisStorm = true; }
     btnHitch.classList.add('active');
     updateStatus();
   };
