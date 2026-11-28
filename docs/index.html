@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OS_SmearTech — Men Smear. Frame Gen Doesn't Pat.</title>
+<style>
+  :root {
+    --bg: #0f0e17;
+    --panel: #181625;
+    --border: #2e2a45;
+    --teal: #2ee6d6;
+    --coral: #ff5e7e;
+    --butter: #ffd166;
+    --cream: #fff7e6;
+    --muted: #a7a3bd;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(900px 500px at 15% -5%, rgba(46, 230, 214, 0.16), transparent 60%),
+      radial-gradient(800px 500px at 85% 5%, rgba(255, 94, 126, 0.16), transparent 60%),
+      var(--bg);
+    color: var(--cream);
+    line-height: 1.55;
+  }
+  a { color: var(--teal); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 20px 72px; }
+
+  /* Top Art Deco nav */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 2px solid var(--border); padding-bottom: 16px; margin-bottom: 36px;
+    flex-wrap: wrap; gap: 12px;
+  }
+  .brand {
+    font-weight: 900; letter-spacing: 0.08em; font-size: 1.1rem;
+    text-transform: uppercase;
+  }
+  .brand span { color: var(--butter); }
+  nav { display: flex; gap: 18px; font-size: 0.95rem; font-weight: 600; }
+
+  /* Hero */
+  .hero {
+    display: grid; grid-template-columns: 1.05fr 1fr; gap: 28px; align-items: center;
+    margin-bottom: 44px;
+  }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } }
+
+  .eyebrow {
+    display: inline-block; padding: 4px 12px; border-radius: 999px;
+    background: rgba(255, 94, 126, 0.16); border: 1px solid rgba(255, 94, 126, 0.45);
+    color: var(--coral); font-weight: 700; font-size: 0.78rem;
+    letter-spacing: 0.09em; text-transform: uppercase; margin-bottom: 14px;
+  }
+  h1 {
+    margin: 0 0 14px; font-size: clamp(2.2rem, 5vw, 3.5rem);
+    line-height: 1.03; font-weight: 900; letter-spacing: -0.02em;
+  }
+  h1 .accent { color: var(--butter); font-style: italic; }
+  .quote {
+    margin: 0 0 18px; padding: 14px 16px;
+    border-left: 4px solid var(--teal); background: rgba(46, 230, 214, 0.07);
+    border-radius: 0 10px 10px 0; font-size: 1.02rem; color: #ece8ff;
+  }
+  .quote cite { display: block; margin-top: 6px; font-size: 0.84rem; color: var(--muted); font-style: normal; }
+  .sub { color: var(--muted); margin: 0 0 22px; font-size: 1.02rem; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 11px 18px; border-radius: 10px; font-weight: 800; font-size: 0.95rem;
+    border: 1px solid transparent; cursor: pointer; transition: transform .12s ease;
+  }
+  .btn:hover { transform: translateY(-1px); text-decoration: none; }
+  .btn-primary { background: var(--butter); color: #16131f; }
+  .btn-ghost { background: var(--panel); color: var(--cream); border-color: var(--border); }
+
+  .hero-art {
+    position: relative; border-radius: 16px; overflow: hidden;
+    border: 2px solid var(--border); background: var(--panel);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+  }
+  .hero-art img { display: block; width: 100%; height: auto; }
+  .hero-caption {
+    padding: 10px 14px; font-size: 0.82rem; color: var(--muted);
+    background: rgba(15, 14, 23, 0.92); border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; gap: 8px;
+  }
+  .hero-caption b { color: var(--butter); }
+
+  /* Interactive Toast Eviscerator */
+  .lab {
+    background: var(--panel); border: 2px solid var(--border); border-radius: 16px;
+    padding: 22px; margin-bottom: 44px;
+  }
+  .lab-head {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px; margin-bottom: 14px;
+  }
+  .lab-head h2 { margin: 0; font-size: 1.35rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pill {
+    padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border);
+    background: #12101c; color: var(--cream); font-weight: 700; font-size: 0.84rem;
+    cursor: pointer;
+  }
+  .pill.active { background: var(--teal); color: #0f0e17; border-color: var(--teal); }
+  .pill.danger.active { background: var(--coral); color: #fff; border-color: var(--coral); }
+  .canvas-wrap {
+    position: relative; border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--border); background: #100e19;
+  }
+  canvas { display: block; width: 100%; height: 280px; cursor: crosshair; touch-action: none; }
+  .lab-status {
+    margin-top: 10px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    font-size: 0.85rem; color: var(--muted);
+  }
+  .lab-status strong { color: var(--butter); }
+
+  /* Feature cards */
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 16px; margin-bottom: 44px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--butter); }
+  .card p { margin: 0; font-size: 0.92rem; color: var(--muted); }
+
+  /* Quote strip */
+  .strip {
+    background: linear-gradient(135deg, rgba(46,230,214,0.12), rgba(255,94,126,0.12));
+    border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px;
+    margin-bottom: 40px;
+  }
+  .strip h2 { margin: 0 0 10px; font-size: 1.25rem; }
+  .strip ul { margin: 0; padding-left: 20px; color: #ddd8f3; }
+  .strip li { margin: 6px 0; }
+  code {
+    background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 5px;
+    font-size: 0.88em; color: var(--teal);
+  }
+
+  footer {
+    border-top: 1px solid var(--border); padding-top: 18px;
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    color: var(--muted); font-size: 0.85rem;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">OS_<span>SmearTech</span></div>
+    <nav>
+      <a href="#toast-lab">Toast Lab</a>
+      <a href="#how">How It Works</a>
+      <a href="SmearTech.md">Design Doc</a>
+      <a href="https://github.com/JaspyLee/OS_SmearTech">GitHub</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div>
+      <div class="eyebrow">OptiScaler Fork · DX12 &amp; Vulkan OptiFG</div>
+      <h1>You don't pat a frame drop.<br><span class="accent">MEN SMEAR.</span></h1>
+      <blockquote class="quote">
+        “You don't pat! Men <em>smear</em>! ...I pierced the toast!”
+        <cite>— Inspired by <em>The Birdcage</em> (1996) breakfast-table coaching, now applied to GPU motion vectors.</cite>
+      </blockquote>
+      <p class="sub">
+        When base framerate tanks or a hitch strikes under Frame Generation, timid interpolation stutters and ghosts.
+        <strong>SmearTech</strong> reads the game's motion vectors, depth, and frame-time spikes to lay down a decisive,
+        trailing, confidence-boosted smear — bridging the gap so gameplay stays butter-smooth (toast survival not guaranteed).
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/JaspyLee/OS_SmearTech">View on GitHub</a>
+        <a class="btn btn-ghost" href="#toast-lab">Eviscerate the Toast ↓</a>
+        <a class="btn btn-ghost" href="SmearTech.md">Read Design Notes</a>
+      </div>
+    </div>
+
+    <div class="hero-art">
+      <img src="assets/smear_toast.jpg" alt="Retro Miami diner illustration of a butter knife aggressively smearing butter through a slice of toast with glowing GPU motion vector streaks">
+      <div class="hero-caption">
+        <span><b>Fig 1.</b> Aggressive 180° shutter application</span>
+        <span>Toast integrity: 0% · Smoothness: 100%</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="lab" id="toast-lab">
+    <div class="lab-head">
+      <h2>Interactive Toast Eviscerator™ — Pat vs. Smear</h2>
+      <div class="controls">
+        <button class="pill danger" id="btn-pat">Polite Pat (Judder)</button>
+        <button class="pill active" id="btn-smear">MEN SMEAR (SmearTech)</button>
+        <button class="pill" id="btn-hitch">Inject 45ms Hitch</button>
+        <button class="pill" id="btn-reset">Fresh Toast</button>
+      </div>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="toastCanvas" width="960" height="280"></canvas>
+    </div>
+    <div class="lab-status">
+      <span>Drag across the toast with your mouse/finger — or watch the auto-knife demonstrate proper technique.</span>
+      <span id="statusText">Mode: <strong>MEN SMEAR</strong> · Toast pierced: <strong>0</strong></span>
+    </div>
+  </section>
+
+  <section class="grid" id="how">
+    <div class="card">
+      <h3>Go-Motion &amp; Stutter Bursts</h3>
+      <p>Inspired by Phil Tippett's go-motion and Chuck Jones's <em>The Dover Boys</em>: a frame-time spike fires a 2–4 frame smear burst sized to the measured displacement gap.</p>
+    </div>
+    <div class="card">
+      <h3>Trailing-Only (Zero Lag)</h3>
+      <p>The leading edge stays crisp at the newest rendered position while the trail stretches backward. Camera pans are smeared too — because panning judder is where drops hurt most.</p>
+    </div>
+    <div class="card">
+      <h3>Confidence-Masked FG Shield</h3>
+      <p>Motion-vector divergence and depth discontinuities boost smear right where FSR Frame Generation is most likely to tear or halo, while keeping the HUD and crosshair sharp.</p>
+    </div>
+    <div class="card">
+      <h3>DX12 + Vulkan OptiFG</h3>
+      <p>Three compute passes (<code>Prepare</code>, <code>TileMax</code>, <code>Apply</code>) hooked straight into OptiScaler's FSR FG present callback, plus opt-in hitch experiments (ghost copies, stretch, brush streaks).</p>
+    </div>
+  </section>
+
+  <section class="strip">
+    <h2>Quick Start (Without Ruining Brunch)</h2>
+    <ul>
+      <li>Drop <code>OptiScaler.dll</code> (built from the <code>smeartech</code> branch) into any DX12 or Vulkan game supported by OptiFG.</li>
+      <li>Press <code>Insert</code> in-game → <strong>FSR FG Settings → SmearTech Motion Smear</strong>.</li>
+      <li>Set <strong>Mode</strong> to <code>Adaptive</code> (engages below 45 fps with hysteresis + stutter bursts) and dial in <strong>Shutter</strong>, <strong>Stutter boost</strong>, and <strong>Aim protection</strong>.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>OS_SmearTech · GPL-3.0 fork of OptiScaler</span>
+    <span><a href="https://github.com/JaspyLee/OS_SmearTech">github.com/JaspyLee/OS_SmearTech</a></span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('toastCanvas');
+  const ctx = canvas.getContext('2d');
+  const btnPat = document.getElementById('btn-pat');
+  const btnSmear = document.getElementById('btn-smear');
+  const btnHitch = document.getElementById('btn-hitch');
+  const btnReset = document.getElementById('btn-reset');
+  const statusText = document.getElementById('statusText');
+
+  let mode = 'smear';
+  let hitchFrames = 0;
+  let pierces = 0;
+  let dragging = false;
+  let userMoved = false;
+
+  const toast = { x: 480, y: 145, w: 230, h: 190 };
+  const knife = { x: 260, y: 140, px: 260, py: 140, vx: 0, vy: 0 };
+  const crumbs = [];
+  const tears = [];
+  const butterStreaks = [];
+
+  function resetToast() {
+    crumbs.length = 0;
+    tears.length = 0;
+    butterStreaks.length = 0;
+    pierces = 0;
+    updateStatus();
+  }
+
+  function updateStatus() {
+    const label = mode === 'smear' ? 'MEN SMEAR' : 'Polite Pat (Strobey)';
+    statusText.innerHTML = `Mode: <strong>${label}</strong> · Toast pierced: <strong>${pierces}</strong>`;
+  }
+
+  btnPat.onclick = () => { mode = 'pat'; btnPat.classList.add('active'); btnSmear.classList.remove('active'); updateStatus(); };
+  btnSmear.onclick = () => { mode = 'smear'; btnSmear.classList.add('active'); btnPat.classList.remove('active'); updateStatus(); };
+  btnHitch.onclick = () => { hitchFrames = 18; };
+  btnReset.onclick = resetToast;
+
+  function toCanvas(e) {
+    const r = canvas.getBoundingClientRect();
+    const cx = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+    const cy = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
+    return { x: cx * (canvas.width / r.width), y: cy * (canvas.height / r.height) };
+  }
+
+  canvas.addEventListener('pointerdown', e => { dragging = true; userMoved = true; const p = toCanvas(e); knife.px = knife.x = p.x; knife.py = knife.y = p.y; });
+  window.addEventListener('pointerup', () => { dragging = false; });
+  canvas.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const p = toCanvas(e);
+    knife.px = knife.x; knife.py = knife.y;
+    knife.x = p.x; knife.y = p.y;
+  });
+
+  function inToast(x, y) {
+    return Math.abs(x - toast.x) < toast.w * 0.48 && Math.abs(y - toast.y) < toast.h * 0.45;
+  }
+
+  function spawnCrumbs(x, y, vx, vy, count) {
+    for (let i = 0; i < count; i++) {
+      crumbs.push({
+        x, y,
+        vx: vx * 0.35 + (Math.random() - 0.5) * 9,
+        vy: vy * 0.35 + (Math.random() - 0.5) * 9 - 2,
+        r: 2 + Math.random() * 4.5,
+        life: 1,
+        butter: Math.random() < 0.35
+      });
+    }
+  }
+
+  let tick = 0;
+  function frame() {
+    requestAnimationFrame(frame);
+    tick++;
+
+    // Simulate a hitch by holding the display in pat mode or boosting smear in smear mode
+    if (hitchFrames > 0) {
+      hitchFrames--;
+      if (mode === 'pat' && hitchFrames % 5 !== 0) return;
+    }
+
+    if (!userMoved) {
+      const t = tick * 0.065;
+      knife.px = knife.x; knife.py = knife.y;
+      const step = mode === 'pat' ? (tick % 6 === 0) : true;
+      if (step) {
+        knife.x = toast.x + Math.sin(t) * 210;
+        knife.y = toast.y + Math.sin(t * 2) * 42;
+      }
+    }
+
+    knife.vx = knife.x - knife.px;
+    knife.vy = knife.y - knife.py;
+    const speed = Math.hypot(knife.vx, knife.vy);
+
+    if (inToast(knife.x, knife.y) && speed > 6) {
+      butterStreaks.push({ x1: knife.px, y1: knife.py, x2: knife.x, y2: knife.y, w: mode === 'smear' ? 18 : 6 });
+      if (butterStreaks.length > 70) butterStreaks.shift();
+      if (mode === 'smear' && speed > 14 && tick % 2 === 0) {
+        pierces++;
+        tears.push({ x: knife.x, y: knife.y, r: 8 + Math.random() * 14 });
+        if (tears.length > 24) tears.shift();
+        spawnCrumbs(knife.x, knife.y, knife.vx, knife.vy, 5);
+        updateStatus();
+      }
+    }
+
+    // Background diner placemat
+    ctx.fillStyle = '#12101d';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle Art Deco diagonal stripes
+    ctx.strokeStyle = 'rgba(46, 230, 214, 0.06)';
+    ctx.lineWidth = 2;
+    for (let x = -200; x < canvas.width + 200; x += 48) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 140, canvas.height); ctx.stroke();
+    }
+
+    // Plate
+    ctx.fillStyle = '#252138';
+    ctx.beginPath(); ctx.ellipse(toast.x, toast.y + 8, 175, 118, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#3d375c'; ctx.lineWidth = 3; ctx.stroke();
+
+    // Toast body
+    ctx.save();
+    ctx.fillStyle = '#c9883b';
+    ctx.strokeStyle = '#6e3f13';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.roundRect(toast.x - toast.w / 2, toast.y - toast.h / 2, toast.w, toast.h, [36, 36, 14, 14]);
+    ctx.fill();
+    ctx.stroke();
+
+    // Butter streaks
+    ctx.lineCap = 'round';
+    for (const s of butterStreaks) {
+      ctx.strokeStyle = 'rgba(255, 209, 102, 0.78)';
+      ctx.lineWidth = s.w;
+      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+    }
+
+    // Eviscerated toast holes
+    for (const h of tears) {
+      ctx.fillStyle = '#252138';
+      ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#7a4a1a'; ctx.lineWidth = 2; ctx.stroke();
+    }
+    ctx.restore();
+
+    // Crumbs
+    for (let i = crumbs.length - 1; i >= 0; i--) {
+      const c = crumbs[i];
+      c.x += c.vx; c.y += c.vy; c.vy += 0.28; c.life -= 0.02;
+      if (c.life <= 0) { crumbs.splice(i, 1); continue; }
+      ctx.fillStyle = c.butter ? `rgba(255,209,102,${c.life})` : `rgba(181,118,45,${c.life})`;
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Trailing smear & motion vector behind the knife
+    if (mode === 'smear' && speed > 2) {
+      const boost = hitchFrames > 0 ? 2.4 : 1.3;
+      const steps = 8;
+      for (let i = steps; i >= 1; i--) {
+        const t = i / steps;
+        const gx = knife.x - knife.vx * t * 2.2 * boost;
+        const gy = knife.y - knife.vy * t * 2.2 * boost;
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.rotate(-0.45);
+        ctx.fillStyle = `rgba(46, 230, 214, ${(1 - t) * 0.28})`;
+        ctx.fillRect(-52, -7, 84, 14);
+        ctx.restore();
+      }
+      // Cyan MV arrow
+      ctx.strokeStyle = '#2ee6d6';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(knife.x, knife.y);
+      ctx.lineTo(knife.x - knife.vx * 3, knife.y - knife.vy * 3);
+      ctx.stroke();
+    }
+
+    // Butter knife (crisp leading edge!)
+    ctx.save();
+    ctx.translate(knife.x, knife.y);
+    ctx.rotate(-0.45);
+    // Blade
+    ctx.fillStyle = '#e5ecff';
+    ctx.beginPath(); ctx.roundRect(-55, -7, 82, 14, [12, 2, 2, 6]); ctx.fill();
+    // Butter on tip
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath(); ctx.ellipse(-42, 0, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
+    // Handle
+    ctx.fillStyle = '#ff5e7e';
+    ctx.beginPath(); ctx.roundRect(24, -8, 46, 16, 6); ctx.fill();
+    ctx.restore();
+
+    if (hitchFrames > 0) {
+      ctx.fillStyle = mode === 'smear' ? 'rgba(46,230,214,0.9)' : 'rgba(255,94,126,0.95)';
+      ctx.font = 'bold 14px system-ui';
+      ctx.fillText(mode === 'smear' ? 'STUTTER BURST ACTIVE — BRIDGING THE GAP' : '45ms HITCH — JUDDERING!', 16, 26);
+    }
+  }
+
+  updateStatus();
+  frame();
+})();
+</script>
+</body>
+</html>
