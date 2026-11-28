@@ -196,10 +196,10 @@
 
   <section class="lab" id="toast-lab">
     <div class="lab-head">
-      <h2>Interactive Toast Eviscerator™ — Pat vs. Smear</h2>
+      <h2>Interactive Toast Eviscerator™</h2>
       <div class="controls">
-        <button class="pill danger" id="btn-pat">Polite Pat (Judder)</button>
-        <button class="pill active" id="btn-smear">MEN SMEAR (SmearTech)</button>
+        <button class="pill danger" id="btn-pat">Off (Judder)</button>
+        <button class="pill active" id="btn-smear">SmearTech</button>
         <button class="pill" id="btn-hitch">Inject Hitch Series</button>
         <button class="pill" id="btn-reset">Fresh Toast</button>
       </div>
@@ -261,6 +261,7 @@
   let stormFrames = 0;   // ~3.5s series of 6 rhythmic hitches
   let freezeLeft = 0;    // frames frozen during an individual hitch
   let burst = 0;
+  let smearSplash = 0;   // 1..0 big "SMEAR!" splash on activation / burst
   let pierces = 0;
   let dragging = false;
   let userMoved = false;
@@ -284,17 +285,18 @@
   }
 
   function updateStatus() {
-    const label = mode === 'smear' ? 'MEN SMEAR' : 'Polite Pat (Strobey)';
+    const label = mode === 'smear' ? 'SmearTech' : 'Off (Judder)';
     const stormTag = stormFrames > 0 ? ' · <strong>HITCH SERIES ACTIVE</strong>' : '';
     statusText.innerHTML = `Mode: <strong>${label}</strong> · Burst: <strong>${Math.round(burst * 100)}%</strong> · Toast pierced: <strong>${pierces}</strong>${stormTag}`;
   }
 
-  btnPat.onclick = () => { mode = 'pat'; btnPat.classList.add('active'); btnSmear.classList.remove('active'); updateStatus(); };
-  btnSmear.onclick = () => { mode = 'smear'; btnSmear.classList.add('active'); btnPat.classList.remove('active'); updateStatus(); };
+  btnPat.onclick = () => { mode = 'pat'; btnPat.classList.add('active'); btnSmear.classList.remove('active'); smearSplash = 0; updateStatus(); };
+  btnSmear.onclick = () => { mode = 'smear'; btnSmear.classList.add('active'); btnPat.classList.remove('active'); smearSplash = 1.0; updateStatus(); };
   btnHitch.onclick = () => {
     stormFrames = 210; // ~3.5 seconds of repeated hitches (6 spikes)
     freezeLeft = 10;
     burst = 1.0;
+    if (mode === 'smear') smearSplash = 1.0;
     btnHitch.classList.add('active');
     updateStatus();
   };
@@ -345,7 +347,11 @@
       if (stormFrames % 32 === 0 && stormFrames > 0) {
         freezeLeft = 10;
         burst = 1.0;
+        if (mode === 'smear') smearSplash = 1.0;
       }
+    }
+    if (smearSplash > 0) {
+      smearSplash = Math.max(0, smearSplash - 0.032);
     }
     if (freezeLeft > 0) {
       freezeLeft--;
@@ -521,6 +527,31 @@
           : (hitchedNow ? 'HITCH FREEZE! (STUTTERING)' : 'HITCH SERIES — CHOPPY TELEPORT JUDDER'),
         16, 28
       );
+    }
+
+    // Bold "SMEAR!" splash across the screen whenever SmearTech activates or fires a burst
+    if (mode === 'smear' && smearSplash > 0.01) {
+      ctx.save();
+      const scale = 0.85 + (1 - smearSplash) * 0.45;
+      ctx.translate(canvas.width * 0.5, canvas.height * 0.52);
+      ctx.rotate(-0.12);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = Math.min(1, smearSplash * 1.4);
+      ctx.font = 'italic 900 108px Impact, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      // Cyan + magenta motion-smear echo behind the word
+      ctx.fillStyle = 'rgba(46, 230, 214, 0.55)';
+      ctx.fillText('SMEAR!', -14 * smearSplash, 5 * smearSplash);
+      ctx.fillStyle = 'rgba(255, 94, 126, 0.5)';
+      ctx.fillText('SMEAR!', -7 * smearSplash, 2 * smearSplash);
+      // Main golden-butter fill + dark comic outline
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = '#0f0e17';
+      ctx.strokeText('SMEAR!', 0, 0);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillText('SMEAR!', 0, 0);
+      ctx.restore();
     }
   }
 
