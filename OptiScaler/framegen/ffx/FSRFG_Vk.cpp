@@ -523,7 +523,12 @@ void FSRFG_Vk::CreateContext()
     createFg.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION;
     createFg.header.pNext = &backendDesc.header;
     createFg.displaySize = { _swapchainExtent.width, _swapchainExtent.height };
-    createFg.backBufferFormat = ffxApiGetSurfaceFormatVK(_swapchainFormat);
+    auto fgBackBufferFmt = ffxApiGetSurfaceFormatVK(_swapchainFormat);
+    if (fgBackBufferFmt == FFX_API_SURFACE_FORMAT_R8G8B8A8_SRGB)
+        fgBackBufferFmt = FFX_API_SURFACE_FORMAT_R8G8B8A8_UNORM;
+    else if (fgBackBufferFmt == FFX_API_SURFACE_FORMAT_B8G8R8A8_SRGB)
+        fgBackBufferFmt = FFX_API_SURFACE_FORMAT_B8G8R8A8_UNORM;
+    createFg.backBufferFormat = fgBackBufferFmt;
 
     if (_constants.displayWidth != 0 && _constants.displayHeight != 0)
         createFg.maxRenderSize = { _constants.displayWidth, _constants.displayHeight };
@@ -1142,6 +1147,18 @@ ffxReturnCode_t FSRFG_Vk::DispatchCallback(ffxDispatchDescFrameGeneration* param
     }
 
     DispatchHudShaders(params);
+
+    // Strip sRGB on Vulkan FG inputs/outputs so FFX interpolates in raw encoded space like DX12 (avoids double-gamma flicker)
+    auto stripSrgb = [](uint32_t& fmt)
+    {
+        if (fmt == FFX_API_SURFACE_FORMAT_R8G8B8A8_SRGB)
+            fmt = FFX_API_SURFACE_FORMAT_R8G8B8A8_UNORM;
+        else if (fmt == FFX_API_SURFACE_FORMAT_B8G8R8A8_SRGB)
+            fmt = FFX_API_SURFACE_FORMAT_B8G8R8A8_UNORM;
+    };
+    stripSrgb(params->presentColor.description.format);
+    for (uint32_t i = 0; i < params->numGeneratedFrames && i < 4; i++)
+        stripSrgb(params->outputs[i].description.format);
 
     return _ffx->Dispatch(&_fgContext, &params->header);
 }

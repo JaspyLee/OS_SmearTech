@@ -103,7 +103,9 @@ void MotionSmear_Vk::Transition(VkCommandBuffer InCmdBuffer, VkImage InImage, Vk
 
     VkImageMemoryBarrier barrier {};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.srcAccessMask = AccessForLayout(InOldLayout);
+    barrier.srcAccessMask = InOldLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
+                                ? VK_ACCESS_MEMORY_WRITE_BIT
+                                : AccessForLayout(InOldLayout);
     barrier.dstAccessMask = AccessForLayout(InNewLayout);
     barrier.oldLayout = InOldLayout;
     barrier.newLayout = InNewLayout;
@@ -112,7 +114,9 @@ void MotionSmear_Vk::Transition(VkCommandBuffer InCmdBuffer, VkImage InImage, Vk
     barrier.image = InImage;
     barrier.subresourceRange = { AspectFor(InFormat), 0, 1, 0, 1 };
 
-    auto srcStage = StageForLayout(InOldLayout);
+    auto srcStage = InOldLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
+                        ? VK_PIPELINE_STAGE_ALL_COMMANDS_BIT
+                        : StageForLayout(InOldLayout);
     auto dstStage = StageForLayout(InNewLayout);
 
     if (dstStage == VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT)
