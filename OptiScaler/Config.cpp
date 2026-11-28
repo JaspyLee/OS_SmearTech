@@ -158,6 +158,40 @@ bool Config::Reload(std::filesystem::path iniPath)
             FGDebugResetLines.set_from_config(readBool("FSRFG", "DebugResetLines"));
             FGDebugPacingLines.set_from_config(readBool("FSRFG", "DebugPacingLines"));
             FGAsync.set_from_config(readBool("FSRFG", "AllowAsync"));
+
+            if (auto setting = readInt("FSRFG", "MotionSmearMode"); setting.has_value())
+                FGMotionSmearMode.set_from_config(std::clamp(setting.value(), 0, 2));
+
+            if (auto setting = readFloat("FSRFG", "MotionSmearEnterFps"); setting.has_value())
+                FGMotionSmearEnterFps.set_from_config(std::clamp(setting.value(), 10.0f, 240.0f));
+
+            if (auto setting = readFloat("FSRFG", "MotionSmearExitFps"); setting.has_value())
+                FGMotionSmearExitFps.set_from_config(std::clamp(setting.value(), 10.0f, 240.0f));
+
+            if (auto setting = readFloat("FSRFG", "MotionSmearFullFps"); setting.has_value())
+                FGMotionSmearFullFps.set_from_config(std::clamp(setting.value(), 5.0f, 240.0f));
+
+            if (auto setting = readFloat("FSRFG", "MotionSmearShutter"); setting.has_value())
+                FGMotionSmearShutter.set_from_config(std::clamp(setting.value(), 0.0f, 1.0f));
+
+            if (auto setting = readFloat("FSRFG", "MotionSmearMaskBoost"); setting.has_value())
+                FGMotionSmearMaskBoost.set_from_config(std::clamp(setting.value(), 0.0f, 4.0f));
+
+            if (auto setting = readFloat("FSRFG", "MotionSmearMaxBlur"); setting.has_value())
+                FGMotionSmearMaxBlur.set_from_config(std::clamp(setting.value(), 1.0f, 128.0f));
+
+            if (auto setting = readFloat("FSRFG", "MotionSmearSmoothing"); setting.has_value())
+                FGMotionSmearSmoothing.set_from_config(std::clamp(setting.value(), 0.0f, 0.95f));
+
+            if (auto setting = readFloat("FSRFG", "MotionSmearStutterBoost"); setting.has_value())
+                FGMotionSmearStutterBoost.set_from_config(std::clamp(setting.value(), 0.0f, 4.0f));
+
+            if (auto setting = readFloat("FSRFG", "MotionSmearAimProtect"); setting.has_value())
+                FGMotionSmearAimProtect.set_from_config(std::clamp(setting.value(), 0.0f, 1.0f));
+
+            FGMotionSmearExpGhosts.set_from_config(readBool("FSRFG", "MotionSmearExpGhosts"));
+            FGMotionSmearExpStretch.set_from_config(readBool("FSRFG", "MotionSmearExpStretch"));
+            FGMotionSmearExpBrush.set_from_config(readBool("FSRFG", "MotionSmearExpBrush"));
             FGUseMutexForSwapchain.set_from_config(readBool("FSRFG", "UseMutexForSwapchain"));
             FGFramePacingTuning.set_from_config(readBool("FSRFG", "FramePacingTuning"));
             FGFPTSafetyMarginInMs.set_from_config(readFloat("FSRFG", "FPTSafetyMarginInMs"));
@@ -1453,6 +1487,31 @@ bool Config::SaveIni()
         ini.SetValue("FSRFG", "DebugPacingLines",
                      GetBoolValue(Instance()->FGDebugPacingLines.value_for_config()).c_str());
         ini.SetValue("FSRFG", "AllowAsync", GetBoolValue(Instance()->FGAsync.value_for_config()).c_str());
+        ini.SetValue("FSRFG", "MotionSmearMode", GetIntValue(Instance()->FGMotionSmearMode.value_for_config()).c_str());
+        ini.SetValue("FSRFG", "MotionSmearEnterFps",
+                     GetFloatValue(Instance()->FGMotionSmearEnterFps.value_for_config()).c_str());
+        ini.SetValue("FSRFG", "MotionSmearExitFps",
+                     GetFloatValue(Instance()->FGMotionSmearExitFps.value_for_config()).c_str());
+        ini.SetValue("FSRFG", "MotionSmearFullFps",
+                     GetFloatValue(Instance()->FGMotionSmearFullFps.value_for_config()).c_str());
+        ini.SetValue("FSRFG", "MotionSmearShutter",
+                     GetFloatValue(Instance()->FGMotionSmearShutter.value_for_config()).c_str());
+        ini.SetValue("FSRFG", "MotionSmearMaskBoost",
+                     GetFloatValue(Instance()->FGMotionSmearMaskBoost.value_for_config()).c_str());
+        ini.SetValue("FSRFG", "MotionSmearMaxBlur",
+                     GetFloatValue(Instance()->FGMotionSmearMaxBlur.value_for_config()).c_str());
+        ini.SetValue("FSRFG", "MotionSmearSmoothing",
+                     GetFloatValue(Instance()->FGMotionSmearSmoothing.value_for_config()).c_str());
+        ini.SetValue("FSRFG", "MotionSmearStutterBoost",
+                     GetFloatValue(Instance()->FGMotionSmearStutterBoost.value_for_config()).c_str());
+        ini.SetValue("FSRFG", "MotionSmearAimProtect",
+                     GetFloatValue(Instance()->FGMotionSmearAimProtect.value_for_config()).c_str());
+        ini.SetValue("FSRFG", "MotionSmearExpGhosts",
+                     GetBoolValue(Instance()->FGMotionSmearExpGhosts.value_for_config()).c_str());
+        ini.SetValue("FSRFG", "MotionSmearExpStretch",
+                     GetBoolValue(Instance()->FGMotionSmearExpStretch.value_for_config()).c_str());
+        ini.SetValue("FSRFG", "MotionSmearExpBrush",
+                     GetBoolValue(Instance()->FGMotionSmearExpBrush.value_for_config()).c_str());
         ini.SetValue("FSRFG", "UseMutexForSwapchain",
                      GetBoolValue(Instance()->FGUseMutexForSwapchain.value_for_config()).c_str());
         ini.SetValue("FSRFG", "FramePacingTuning",

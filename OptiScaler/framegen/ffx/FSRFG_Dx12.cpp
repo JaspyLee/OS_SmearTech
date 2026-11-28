@@ -356,6 +356,8 @@ bool FSRFG_Dx12::Dispatch()
         ConfigureFramePaceTuning();
 
     _reprojectionActive = config->FGReprojectionEnabled.value_or_default() && HasReprojection();
+    // Both need the present callback, reprojection wins
+    _motionSmearActive = config->FGMotionSmearMode.value_or_default() != 0 && !_reprojectionActive;
 
     LOG_DEBUG("_frameCount: {}, willDispatchFrame: {}, fIndex: {}", _frameCount, willDispatchFrame, fIndex);
 
@@ -474,7 +476,7 @@ bool FSRFG_Dx12::Dispatch()
         fgConfig.generationRect.height = config->FGRectHeight.value_or(defaultHeight);
     }
 
-    if (_reprojectionActive)
+    if (_reprojectionActive || _motionSmearActive)
     {
         fgConfig.presentCallbackUserContext = this;
         fgConfig.presentCallback = [](ffxCallbackDescFrameGenerationPresent* params, void* pUserCtx) -> ffxReturnCode_t
@@ -634,6 +636,10 @@ bool FSRFG_Dx12::Dispatch()
 
         if (retCode == FFX_API_RETURN_OK)
         {
+            if (_motionSmearActive)
+                PrepareMotionSmear(fIndex, _fgCommandList[fIndex], dfgPrepare.renderSize.width,
+                                   dfgPrepare.renderSize.height, dfgPrepare.frameTimeDelta);
+
             _fgCommandList[fIndex]->Close();
             _waitingExecute[fIndex] = true;
             dispatchResult = ExecuteCommandList(fIndex);
@@ -699,6 +705,10 @@ void InterpolateCameraBasis(const float cameraUp[3], const float cameraRight[3],
 ffxReturnCode_t FSRFG_Dx12::PresentCallback(ffxCallbackDescFrameGenerationPresent* params)
 {
     LOG_TRACE("frameID: {}, isGeneratedFrame: {}", params->frameID, params->isGeneratedFrame);
+
+    // The callback replaces FFX's own composition, something has to write the output
+    if (!_reprojectionActive)
+        return MotionSmearPresent(params);
 
     // It goes:
     // frame 1, generated true  so (0 -> 1)
@@ -833,6 +843,71 @@ ffxReturnCode_t FSRFG_Dx12::PresentCallback(ffxCallbackDescFrameGenerationPresen
     }
 
     return FFX_API_RETURN_OK;
+}
+
+void FSRFG_Dx12::PrepareMotionSmear(int fIndex, ID3D12GraphicsCommandList* cmdList, uint32_t renderWidth,
+                                    uint32_t renderHeight, float frameTimeMs)
+{
+    std::lock_guard<std::mutex> callbackLock(_callbackResourceMutex);
+
+    if (_motionSmear.get() == nullptr)
+        _motionSmear = std::make_unique<MotionSmear_Dx12>("MotionSmear", _device);
+
+    if (!_motionSmear->IsInit())
+        return;
+
+    auto velocity = GetResource(FG_ResourceType::Velocity, fIndex);
+    auto depth = GetResource(FG_ResourceType::Depth, fIndex);
+
+    if (!velocity || !depth)
+        return;
+
+    MotionSmear_Dx12::PrepareInputs inputs {};
+    inputs.velocity = velocity->GetResource();
+    inputs.velocityState = velocity->state;
+    inputs.depth = depth->GetResource();
+    inputs.depthState = depth->state;
+    inputs.renderWidth = renderWidth;
+    inputs.renderHeight = renderHeight;
+    inputs.displayWidth = (uint32_t) _interpolationWidth[fIndex];
+    inputs.displayHeight = (uint32_t) _interpolationHeight[fIndex];
+    inputs.mvScaleX = _mvScaleX[fIndex];
+    inputs.mvScaleY = _mvScaleY[fIndex];
+    inputs.displayResMVs = _constants.flags[FG_Flags::DisplayResolutionMVs];
+    inputs.invertedDepth = _constants.flags[FG_Flags::InvertedDepth];
+    inputs.reset = _reset[fIndex] != 0;
+    inputs.frameTimeMs = frameTimeMs;
+
+    _motionSmear->Prepare(cmdList, (UINT) fIndex, inputs);
+}
+
+ffxReturnCode_t FSRFG_Dx12::MotionSmearPresent(ffxCallbackDescFrameGenerationPresent* params)
+{
+    auto fIndex = (int) (params->frameID % BUFFER_COUNT);
+    auto cmdList = (ID3D12GraphicsCommandList*) params->commandList;
+
+    std::lock_guard<std::mutex> callbackLock(_callbackResourceMutex);
+
+    MotionSmear_Dx12::ApplyInputs inputs {};
+    inputs.color = (ID3D12Resource*) params->currentBackBuffer.resource;
+    inputs.colorState = GetD3D12State((FfxApiResourceState) params->currentBackBuffer.state);
+    inputs.output = (ID3D12Resource*) params->outputSwapChainBuffer.resource;
+    inputs.outputState = GetD3D12State((FfxApiResourceState) params->outputSwapChainBuffer.state);
+    inputs.generated = params->isGeneratedFrame;
+    inputs.frameId = params->frameID;
+
+    // Lets the shader keep UI sharp, only this frame's copy is safe to read here
+    auto hudless = GetResource(FG_ResourceType::HudlessColor, fIndex);
+    if (!params->isGeneratedFrame && hudless && hudless->copy != nullptr)
+    {
+        inputs.hudless = hudless->GetResource();
+        inputs.hudlessState = hudless->state;
+    }
+
+    bool written = _motionSmear.get() != nullptr ? _motionSmear->Apply(cmdList, (UINT) fIndex, inputs)
+                                                 : MotionSmear_Dx12::CopyToOutput(cmdList, inputs);
+
+    return written ? FFX_API_RETURN_OK : FFX_API_RETURN_ERROR;
 }
 
 ffxReturnCode_t FSRFG_Dx12::DispatchCallback(ffxDispatchDescFrameGeneration* params)
@@ -1679,6 +1754,9 @@ void FSRFG_Dx12::ReleaseResourceCopies()
 
     // Disables raw input hooks on destroy
     _reproject.reset();
+
+    // Destructor defers the release of its buffers
+    _motionSmear.reset();
 
     IFGFeature_Dx12::ReleaseResourceCopies();
 }

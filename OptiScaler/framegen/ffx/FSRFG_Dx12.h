@@ -6,6 +6,7 @@
 #include <shaders/hud_copy/HudCopy_Dx12.h>
 #include <shaders/hudless_compare_compute/HCC_Dx12.h>
 #include <shaders/reproject/Reproject_Dx12.h>
+#include <shaders/motion_smear/MotionSmear_Dx12.h>
 
 #include <ffx_framegeneration.h>
 
@@ -38,6 +39,13 @@ class FSRFG_Dx12 : public virtual IFGFeature_Dx12
     std::unique_ptr<FT_Dx12> _uiTransfer[BUFFER_COUNT];
 
     std::pair<InputDelta, uint64_t> _deltaSimToFake[BUFFER_COUNT];
+
+    // SmearTech, uses the present callback when reprojection doesn't
+    std::unique_ptr<MotionSmear_Dx12> _motionSmear;
+    bool _motionSmearActive = false;
+    void PrepareMotionSmear(int fIndex, ID3D12GraphicsCommandList* cmdList, uint32_t renderWidth,
+                            uint32_t renderHeight, float frameTimeMs);
+    ffxReturnCode_t MotionSmearPresent(ffxCallbackDescFrameGenerationPresent* params);
 
     ID3D12GraphicsCommandList* _fgCommandList[BUFFER_COUNT] {};
     ID3D12CommandAllocator* _fgCommandAllocator[BUFFER_COUNT] {};

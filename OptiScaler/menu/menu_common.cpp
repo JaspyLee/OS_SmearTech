@@ -22,6 +22,7 @@
 #include <framegen/reprojection/Reprojection_Dx12.h>
 #include <framegen/flipmeter/FlipMeterFG_Dx12.h>
 #include <framegen/flipmeter/FlipMeterSwapChain.h>
+#include <shaders/motion_smear/MotionSmear_Controller.h>
 
 #include <nvapi/fakenvapi.h>
 #include <hooks/Reflex_Hooks.h>
@@ -5565,6 +5566,96 @@ void MenuCommon::RenderFrameGenerationRuntimeSettings(RenderMenuContext& ctx)
             }
 
             ImGui::Spacing();
+
+            if (auto ch = ScopedCollapsingHeader("SmearTech Motion Smear"); ch.IsHeaderOpen())
+            {
+                ScopedIndent indent {};
+                ImGui::Spacing();
+
+                const char* smearModes[] = { "Off", "Adaptive", "Always" };
+                int smearMode = std::clamp(config->FGMotionSmearMode.value_or_default(), 0, 2);
+                ImGui::PushItemWidth(115.0f * menuResScale);
+                if (ImGui::Combo("Mode##smear", &smearMode, smearModes, IM_ARRAYSIZE(smearModes)))
+                    config->FGMotionSmearMode = smearMode;
+                ImGui::PopItemWidth();
+                ShowTooltip("Hides frame drops and stutters under frame generation\n"
+                            "Trailing motion smear on every presented frame (real and generated),\n"
+                            "sized to the measured motion and boosted on FG artifacts\n"
+                            "Adaptive: fades in when the base framerate drops and on frame time spikes\n"
+                            "Replaced by Reprojection when that is active");
+
+                if (smearMode != 0)
+                {
+                    ImGui::SameLine(0.0f, 16.0f);
+
+                    if (config->FGReprojectionEnabled.value_or_default())
+                        ImGui::TextColored(StatusWarn(), "Disabled by Reprojection");
+                    else if (MotionSmearStatus::running)
+                        ImGui::Text("Base %.0f fps, strength %.0f%%, burst %.0f%%", MotionSmearStatus::baseFps.load(),
+                                    MotionSmearStatus::strength.load() * 100.0f,
+                                    MotionSmearStatus::burst.load() * 100.0f);
+                    else
+                        ImGui::TextDisabled("Waiting for FG");
+
+                    auto smearSlider = [](const char* label, CustomOptional<float>& value, float min, float max,
+                                          const char* format, const char* tooltip)
+                    {
+                        float v = value.value_or_default();
+                        if (ImGui::SliderFloat(label, &v, min, max, format))
+                            value = v;
+                        ShowTooltip(tooltip);
+                    };
+
+                    if (smearMode == 1)
+                    {
+                        smearSlider("Engage below##smear", config->FGMotionSmearEnterFps, 20.0f, 120.0f, "%.0f fps",
+                                    "Starts smearing when the base (real) framerate drops under this");
+                        smearSlider("Disengage above##smear", config->FGMotionSmearExitFps, 20.0f, 120.0f, "%.0f fps",
+                                    "Stops smearing once the base framerate is back over this\n"
+                                    "Keep it a bit higher than the engage value to avoid flickering");
+                        smearSlider("Full strength at##smear", config->FGMotionSmearFullFps, 10.0f, 90.0f, "%.0f fps",
+                                    "Strength ramps up to 100% at this base framerate");
+                    }
+
+                    smearSlider("Shutter##smear", config->FGMotionSmearShutter, 0.0f, 1.0f, "%.2f",
+                                "Smear length as a fraction of the output frame interval\n"
+                                "1.0 covers the whole motion between presented frames");
+                    smearSlider("Stutter boost##smear", config->FGMotionSmearStutterBoost, 0.0f, 4.0f, "%.1fx",
+                                "Extra smear for a few frames after a frame time spike\n"
+                                "(the frame after a hitch jumps further, the smear bridges the gap)");
+                    smearSlider("Artifact boost##smear", config->FGMotionSmearMaskBoost, 0.0f, 4.0f, "%.1fx",
+                                "Extra smear where frame interpolation is likely wrong\n"
+                                "(motion vector edges and disocclusions)");
+                    smearSlider("Aim protection##smear", config->FGMotionSmearAimProtect, 0.0f, 1.0f, "%.2f",
+                                "Shorter smears around the screen center keep targets readable");
+                    smearSlider("Max length##smear", config->FGMotionSmearMaxBlur, 4.0f, 128.0f, "%.0f px",
+                                "Longest smear in output pixels");
+                    smearSlider("MV smoothing##smear", config->FGMotionSmearSmoothing, 0.0f, 0.95f, "%.2f",
+                                "Temporal smoothing of motion vectors, makes motion more linear for the smear");
+
+                    ImGui::TextDisabled("Experiments (only around hitches and FG artifacts)");
+                    ConfigCheckbox("Ghost copies##smear", config->FGMotionSmearExpGhosts,
+                                   "Faint copies at the in-between positions after a big jump\n"
+                                   "Shows a path instead of a teleport (stop motion multiple exposure)");
+                    ImGui::SameLine(0.0f, 16.0f);
+                    ConfigCheckbox("Stretch##smear", config->FGMotionSmearExpStretch,
+                                   "Longer trailing stretch during a stutter burst so the next frame\n"
+                                   "overlaps the previous position");
+                    ImGui::SameLine(0.0f, 16.0f);
+                    ConfigCheckbox("Brush streaks##smear", config->FGMotionSmearExpBrush,
+                                   "Breaks the trail into streaks along the motion (cartoon dry brush)\n"
+                                   "Reads as movement rather than defocus");
+
+                    const char* debugViews[] = { "Off", "Motion", "Confidence", "Smear length", "UI mask" };
+                    int debugView = std::clamp(config->FGMotionSmearDebugView.value_or_default(), 0, 4);
+                    ImGui::PushItemWidth(115.0f * menuResScale);
+                    if (ImGui::Combo("Debug view##smear", &debugView, debugViews, IM_ARRAYSIZE(debugViews)))
+                        config->FGMotionSmearDebugView = debugView;
+                    ImGui::PopItemWidth();
+                }
+
+                ImGui::Spacing();
+            }
 
             if (auto ch = ScopedCollapsingHeader("Advanced FSR FG Settings"); ch.IsHeaderOpen())
             {

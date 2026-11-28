@@ -722,6 +722,22 @@ class Config
     CustomOptional<bool> FGDebugTearLines { false };
     CustomOptional<bool> FGDebugPacingLines { false };
     CustomOptional<bool> FGAsync { false };
+
+    // FSR-FG - SmearTech motion smear (applied in the FG present callback), hides frame drops and stutters
+    CustomOptional<int> FGMotionSmearMode { 0 }; // 0 off, 1 adaptive (low fps + stutter bursts), 2 always
+    CustomOptional<float> FGMotionSmearEnterFps { 45.0f };
+    CustomOptional<float> FGMotionSmearExitFps { 50.0f };
+    CustomOptional<float> FGMotionSmearFullFps { 30.0f };
+    CustomOptional<float> FGMotionSmearShutter { 0.75f };     // fraction of the output frame interval
+    CustomOptional<float> FGMotionSmearMaskBoost { 1.0f };    // extra smear where interpolation is unreliable
+    CustomOptional<float> FGMotionSmearStutterBoost { 1.0f }; // extra smear on frame time spikes
+    CustomOptional<float> FGMotionSmearAimProtect { 0.5f };   // smear reduction at the screen center
+    CustomOptional<float> FGMotionSmearMaxBlur { 48.0f };     // output pixels
+    CustomOptional<float> FGMotionSmearSmoothing { 0.5f };    // temporal MV smoothing
+    CustomOptional<bool> FGMotionSmearExpGhosts { false };    // experiment: ghost copies on hitches
+    CustomOptional<bool> FGMotionSmearExpStretch { false };   // experiment: longer stretch on hitches
+    CustomOptional<bool> FGMotionSmearExpBrush { false };     // experiment: streaky brush trails
+    CustomOptional<int> FGMotionSmearDebugView { 0 };         // Not saved
     CustomOptional<bool> FGFramePacingTuning { true };
     CustomOptional<float> FGFPTSafetyMarginInMs { 0.01f };
     CustomOptional<float> FGFPTVarianceFactor { 0.3f };
