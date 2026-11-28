@@ -259,32 +259,45 @@
 
   let mode = 'smear';
   let hitchFrames = 0;
+  let burst = 0;
   let pierces = 0;
   let dragging = false;
   let userMoved = false;
+  let autoSlashFrames = 0;
+  let autoPhase = 0;
 
-  const toast = { x: 480, y: 145, w: 230, h: 190 };
+  const toast = { x: 480, y: 148, w: 230, h: 185 };
   const knife = { x: 260, y: 140, px: 260, py: 140, vx: 0, vy: 0 };
   const crumbs = [];
   const tears = [];
   const butterStreaks = [];
+  const ftHistory = new Array(64).fill(16.7);
 
   function resetToast() {
     crumbs.length = 0;
     tears.length = 0;
     butterStreaks.length = 0;
     pierces = 0;
+    userMoved = false;
     updateStatus();
   }
 
   function updateStatus() {
     const label = mode === 'smear' ? 'MEN SMEAR' : 'Polite Pat (Strobey)';
-    statusText.innerHTML = `Mode: <strong>${label}</strong> · Toast pierced: <strong>${pierces}</strong>`;
+    statusText.innerHTML = `Mode: <strong>${label}</strong> · Burst: <strong>${Math.round(burst * 100)}%</strong> · Toast pierced: <strong>${pierces}</strong>`;
   }
 
   btnPat.onclick = () => { mode = 'pat'; btnPat.classList.add('active'); btnSmear.classList.remove('active'); updateStatus(); };
   btnSmear.onclick = () => { mode = 'smear'; btnSmear.classList.add('active'); btnPat.classList.remove('active'); updateStatus(); };
-  btnHitch.onclick = () => { hitchFrames = 18; };
+  btnHitch.onclick = () => {
+    hitchFrames = 65;
+    burst = 1.0;
+    autoSlashFrames = 65;
+    // Spike the frame-time graph
+    ftHistory.push(58.0, 52.0);
+    while (ftHistory.length > 64) ftHistory.shift();
+    updateStatus();
+  };
   btnReset.onclick = resetToast;
 
   function toCanvas(e) {
@@ -294,7 +307,7 @@
     return { x: cx * (canvas.width / r.width), y: cy * (canvas.height / r.height) };
   }
 
-  canvas.addEventListener('pointerdown', e => { dragging = true; userMoved = true; const p = toCanvas(e); knife.px = knife.x = p.x; knife.py = knife.y = p.y; });
+  canvas.addEventListener('pointerdown', e => { dragging = true; userMoved = true; autoSlashFrames = 0; const p = toCanvas(e); knife.px = knife.x = p.x; knife.py = knife.y = p.y; });
   window.addEventListener('pointerup', () => { dragging = false; });
   canvas.addEventListener('pointermove', e => {
     if (!dragging) return;
@@ -311,11 +324,11 @@
     for (let i = 0; i < count; i++) {
       crumbs.push({
         x, y,
-        vx: vx * 0.35 + (Math.random() - 0.5) * 9,
-        vy: vy * 0.35 + (Math.random() - 0.5) * 9 - 2,
+        vx: vx * 0.35 + (Math.random() - 0.5) * 10,
+        vy: vy * 0.35 + (Math.random() - 0.5) * 10 - 2.5,
         r: 2 + Math.random() * 4.5,
         life: 1,
-        butter: Math.random() < 0.35
+        butter: Math.random() < 0.4
       });
     }
   }
@@ -325,19 +338,36 @@
     requestAnimationFrame(frame);
     tick++;
 
-    // Simulate a hitch by holding the display in pat mode or boosting smear in smear mode
-    if (hitchFrames > 0) {
-      hitchFrames--;
-      if (mode === 'pat' && hitchFrames % 5 !== 0) return;
+    const hitchActive = hitchFrames > 0;
+    if (hitchFrames > 0) hitchFrames--;
+    if (autoSlashFrames > 0) autoSlashFrames--;
+
+    // Decay stutter burst smoothly after the initial spike
+    if (hitchFrames > 42) {
+      burst = 1.0;
+    } else if (burst > 0.005) {
+      burst *= 0.94;
+      if (burst < 0.01) burst = 0;
     }
 
-    if (!userMoved) {
-      const t = tick * 0.065;
+    if (tick % 2 === 0) {
+      ftHistory.push(hitchFrames > 45 ? 48 + Math.random() * 14 : 16.7 + (Math.random() - 0.5) * 1.4);
+      if (ftHistory.length > 64) ftHistory.shift();
+    }
+
+    // In Polite Pat mode, a hitch freezes the display and teleports the knife in choppy jumps
+    if (mode === 'pat' && hitchActive && (hitchFrames % 10 !== 0)) {
+      return;
+    }
+
+    if (!dragging && (!userMoved || autoSlashFrames > 0)) {
+      const speedMult = hitchActive ? 1.85 : 1.0;
+      autoPhase += 0.068 * speedMult;
       knife.px = knife.x; knife.py = knife.y;
-      const step = mode === 'pat' ? (tick % 6 === 0) : true;
+      const step = (mode === 'pat') ? (tick % 6 === 0 || hitchActive) : true;
       if (step) {
-        knife.x = toast.x + Math.sin(t) * 210;
-        knife.y = toast.y + Math.sin(t * 2) * 42;
+        knife.x = toast.x + Math.sin(autoPhase) * 235;
+        knife.y = toast.y + Math.sin(autoPhase * 2) * 44;
       }
     }
 
@@ -345,24 +375,24 @@
     knife.vy = knife.y - knife.py;
     const speed = Math.hypot(knife.vx, knife.vy);
 
-    if (inToast(knife.x, knife.y) && speed > 6) {
-      butterStreaks.push({ x1: knife.px, y1: knife.py, x2: knife.x, y2: knife.y, w: mode === 'smear' ? 18 : 6 });
-      if (butterStreaks.length > 70) butterStreaks.shift();
-      if (mode === 'smear' && speed > 14 && tick % 2 === 0) {
+    if (inToast(knife.x, knife.y) && speed > 5) {
+      butterStreaks.push({ x1: knife.px, y1: knife.py, x2: knife.x, y2: knife.y, w: mode === 'smear' ? (16 + burst * 12) : 6 });
+      if (butterStreaks.length > 75) butterStreaks.shift();
+      if (mode === 'smear' && speed > 10 && tick % 2 === 0) {
         pierces++;
-        tears.push({ x: knife.x, y: knife.y, r: 8 + Math.random() * 14 });
-        if (tears.length > 24) tears.shift();
-        spawnCrumbs(knife.x, knife.y, knife.vx, knife.vy, 5);
-        updateStatus();
+        tears.push({ x: knife.x, y: knife.y, r: 8 + Math.random() * (12 + burst * 8) });
+        if (tears.length > 26) tears.shift();
+        spawnCrumbs(knife.x, knife.y, knife.vx, knife.vy, burst > 0.2 ? 9 : 4);
       }
     }
+    if (tick % 4 === 0) updateStatus();
 
     // Background diner placemat
     ctx.fillStyle = '#12101d';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Subtle Art Deco diagonal stripes
-    ctx.strokeStyle = 'rgba(46, 230, 214, 0.06)';
+    ctx.strokeStyle = burst > 0.1 && mode === 'smear' ? `rgba(46, 230, 214, ${0.06 + burst * 0.12})` : 'rgba(46, 230, 214, 0.06)';
     ctx.lineWidth = 2;
     for (let x = -200; x < canvas.width + 200; x += 48) {
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 140, canvas.height); ctx.stroke();
@@ -408,10 +438,10 @@
       ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Trailing smear & motion vector behind the knife
-    if (mode === 'smear' && speed > 2) {
-      const boost = hitchFrames > 0 ? 2.4 : 1.3;
-      const steps = 8;
+    // Trailing smear & motion vector behind the knife (scales dramatically with stutter burst!)
+    if (mode === 'smear' && speed > 1.5) {
+      const boost = 1.3 + burst * 3.2;
+      const steps = burst > 0.1 ? 16 : 8;
       for (let i = steps; i >= 1; i--) {
         const t = i / steps;
         const gx = knife.x - knife.vx * t * 2.2 * boost;
@@ -419,16 +449,19 @@
         ctx.save();
         ctx.translate(gx, gy);
         ctx.rotate(-0.45);
-        ctx.fillStyle = `rgba(46, 230, 214, ${(1 - t) * 0.28})`;
-        ctx.fillRect(-52, -7, 84, 14);
+        const col = (burst > 0.15 && i % 2 === 0)
+          ? `rgba(255, 209, 102, ${(1 - t) * (0.28 + burst * 0.28)})`
+          : `rgba(46, 230, 214, ${(1 - t) * (0.28 + burst * 0.28)})`;
+        ctx.fillStyle = col;
+        ctx.fillRect(-54, -8 - burst * 3, 88, 16 + burst * 6);
         ctx.restore();
       }
-      // Cyan MV arrow
-      ctx.strokeStyle = '#2ee6d6';
-      ctx.lineWidth = 2.5;
+      // Glowing MV arrow
+      ctx.strokeStyle = burst > 0.15 ? '#ffd166' : '#2ee6d6';
+      ctx.lineWidth = 2.5 + burst * 2.5;
       ctx.beginPath();
       ctx.moveTo(knife.x, knife.y);
-      ctx.lineTo(knife.x - knife.vx * 3, knife.y - knife.vy * 3);
+      ctx.lineTo(knife.x - knife.vx * (3 + burst * 4.5), knife.y - knife.vy * (3 + burst * 4.5));
       ctx.stroke();
     }
 
@@ -436,21 +469,45 @@
     ctx.save();
     ctx.translate(knife.x, knife.y);
     ctx.rotate(-0.45);
-    // Blade
     ctx.fillStyle = '#e5ecff';
     ctx.beginPath(); ctx.roundRect(-55, -7, 82, 14, [12, 2, 2, 6]); ctx.fill();
-    // Butter on tip
     ctx.fillStyle = '#ffd166';
     ctx.beginPath(); ctx.ellipse(-42, 0, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
-    // Handle
     ctx.fillStyle = '#ff5e7e';
     ctx.beginPath(); ctx.roundRect(24, -8, 46, 16, 6); ctx.fill();
     ctx.restore();
 
-    if (hitchFrames > 0) {
-      ctx.fillStyle = mode === 'smear' ? 'rgba(46,230,214,0.9)' : 'rgba(255,94,126,0.95)';
-      ctx.font = 'bold 14px system-ui';
-      ctx.fillText(mode === 'smear' ? 'STUTTER BURST ACTIVE — BRIDGING THE GAP' : '45ms HITCH — JUDDERING!', 16, 26);
+    // Mini Frame-Time + Stutter Burst HUD (top-right)
+    const gx = canvas.width - 176, gy = 14, gw = 160, gh = 48;
+    ctx.fillStyle = 'rgba(15, 14, 23, 0.85)';
+    ctx.strokeStyle = burst > 0.1 ? (mode === 'smear' ? '#2ee6d6' : '#ff5e7e') : '#2e2a45';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(gx, gy, gw, gh, 8); ctx.fill(); ctx.stroke();
+
+    ctx.beginPath();
+    for (let i = 0; i < ftHistory.length; i++) {
+      const px = gx + 6 + (i / (ftHistory.length - 1)) * (gw - 12);
+      const py = gy + gh - 6 - Math.min(1, ftHistory[i] / 65) * (gh - 18);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = burst > 0.1 ? (mode === 'smear' ? '#ffd166' : '#ff5e7e') : '#2ee6d6';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#a7a3bd';
+    ctx.font = 'bold 10px system-ui';
+    ctx.fillText('FRAME TIME (ms)', gx + 8, gy + 12);
+
+    // Stutter banner
+    if (hitchActive || burst > 0.05) {
+      ctx.fillStyle = mode === 'smear' ? 'rgba(46, 230, 214, 0.95)' : 'rgba(255, 94, 126, 0.95)';
+      ctx.font = 'bold 15px system-ui';
+      ctx.fillText(
+        mode === 'smear'
+          ? `STUTTER BURST ${Math.round(burst * 100)}% — BRIDGING THE 45ms GAP`
+          : '45ms HITCH — FREEZE & TELEPORT JUDDER!',
+        16, 28
+      );
     }
   }
 
