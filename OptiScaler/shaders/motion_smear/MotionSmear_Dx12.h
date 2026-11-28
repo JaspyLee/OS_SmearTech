@@ -1,6 +1,6 @@
 #pragma once
 
-#include "MotionSmear_Controller.h"
+#include "MotionSmear_Common.h"
 
 #include <d3d12.h>
 #include <d3dx/d3dx12.h>
@@ -22,7 +22,7 @@
 class MotionSmear_Dx12 : public Shader_Dx12
 {
   public:
-    static constexpr UINT FieldCount = 4; // matches BUFFER_COUNT, indexed by frameID % FieldCount
+    static constexpr UINT FieldCount = MotionSmear::FieldCount;
 
     struct PrepareInputs
     {
@@ -66,60 +66,12 @@ class MotionSmear_Dx12 : public Shader_Dx12
     ~MotionSmear_Dx12();
 
   private:
-    struct PrepareConstants
-    {
-        float MvScaleUV[2];
-        float InvFieldSize[2];
-        float FieldSize[2];
-        float VelUVScale[2];
-        float DepthUVScale[2];
-        float HistUVScale[2];
-        float SmoothAlpha;
-        float RejectThreshold;
-        float DepthTolerance;
-        float DivergencePx;
-        uint32_t Flags;
-        float Padding[3];
-    };
+    using PrepareConstants = MotionSmear::PrepareConstants;
+    using TileMaxConstants = MotionSmear::TileMaxConstants;
+    using ApplyConstants = MotionSmear::ApplyConstants;
 
-    struct TileMaxConstants
-    {
-        float FieldSize[2];
-        float Padding[2];
-    };
-
-    struct ApplyConstants
-    {
-        float OutSize[2];
-        float InvOutSize[2];
-        float FieldUVScale[2];
-        float Strength;
-        float BlurScale;
-        float MaskBoost;
-        float MaxBlurPx;
-        float DepthTolerance;
-        float UiThreshold;
-        uint32_t SampleCount;
-        uint32_t Flags;
-        uint32_t FrameIndex;
-        uint32_t DebugView;
-        float RenderSize[2];
-        float TileCount[2];
-        float Burst;
-        float BurstBoost;
-        float GateLowPx;
-        float GateHighPx;
-        float MaxStretch;
-        float AimProtect;
-        float AimRadiusPx;
-        float BrushAmount;
-    };
-
-    static constexpr UINT TileSize = 32; // matches the shaders
-
-    static constexpr UINT RootConstantCount =
-        (UINT) (std::max({ sizeof(PrepareConstants), sizeof(TileMaxConstants), sizeof(ApplyConstants) }) /
-                sizeof(uint32_t));
+    static constexpr UINT TileSize = MotionSmear::TileSize;
+    static constexpr UINT RootConstantCount = (UINT) (MotionSmear::MaxConstantsSize / sizeof(uint32_t));
 
     // Every dispatch uses one table: 5 SRVs + 2 UAVs
     static constexpr UINT SrvCount = 5;

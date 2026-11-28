@@ -1889,6 +1889,9 @@
     <ClCompile Include="shaders\motion_smear\MotionSmear_Dx12.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="shaders\motion_smear\MotionSmear_Vk.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="shaders\menu_blur\MenuBlur_Dx12.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

@@ -4,6 +4,7 @@
 #include <proxies/FfxApi_Proxy.h>
 #include <shaders/hud_copy/HudCopy_Vk.h>
 #include <shaders/hudless_compare_compute/HCC_Vk.h>
+#include <shaders/motion_smear/MotionSmear_Vk.h>
 
 // FSR 3.1 FG from the FFX SDK 1.1.4, the last one with Vulkan support,
 // or ML FG (FSR 4) with its swapchain from the AMD Vulkan driver
@@ -57,6 +58,10 @@ class FSRFG_Vk : public virtual IFGFeature_Vk
     std::unique_ptr<HudCopy_Vk> _hudCopy;
     std::unique_ptr<HCC_Vk> _hudlessCompare;
 
+    // SmearTech, presentCallback runs on FFX's present thread
+    std::mutex _motionSmearMutex;
+    std::unique_ptr<MotionSmear_Vk> _motionSmear;
+
     // Views of FFX's replacement images the game renders to
     std::unordered_map<VkImage, VkImageView> _presentViews;
 
@@ -75,6 +80,9 @@ class FSRFG_Vk : public virtual IFGFeature_Vk
 
     VkSemaphore Dispatch(const VkPresentInfoKHR* pPresentInfo);
     ffxReturnCode_t DispatchCallback(ffxDispatchDescFrameGeneration* params);
+    ffxReturnCode_t PresentCallback(ffxCallbackDescFrameGenerationPresent* params);
+    void PrepareMotionSmear(int fIndex, VkCommandBuffer cmdBuffer, const VkFGResource& depth,
+                            const VkFGResource& velocity, float frameTimeMs);
     void DispatchHudShaders(ffxDispatchDescFrameGeneration* params);
     VkImageView PresentView(VkImage image);
 

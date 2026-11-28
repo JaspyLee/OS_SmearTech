@@ -453,6 +453,12 @@ void FSRFG_Vk::ReleaseSwapchainContext()
         vkDestroyImageView(_device, view, nullptr);
 
     _presentViews.clear();
+
+    {
+        std::lock_guard<std::mutex> smearLock(_motionSmearMutex);
+        _motionSmear.reset();
+    }
+
     _swapchain = VK_NULL_HANDLE;
     _surface = VK_NULL_HANDLE;
     _functions = {};
@@ -921,6 +927,15 @@ VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
     fgConfig.generationRect.width = config->FGRectWidth.value_or(rectWidth);
     fgConfig.generationRect.height = config->FGRectHeight.value_or(rectHeight);
 
+    const bool motionSmearActive = config->FGMotionSmearMode.value_or_default() != 0;
+
+    if (motionSmearActive)
+    {
+        fgConfig.presentCallbackUserContext = this;
+        fgConfig.presentCallback = [](ffxCallbackDescFrameGenerationPresent* params, void* pUserCtx) -> ffxReturnCode_t
+        { return reinterpret_cast<FSRFG_Vk*>(pUserCtx)->PresentCallback(params); };
+    }
+
     fgConfig.frameGenerationCallbackUserContext = this;
     fgConfig.frameGenerationCallback = [](ffxDispatchDescFrameGeneration* params, void* pUserCtx) -> ffxReturnCode_t
     { return reinterpret_cast<FSRFG_Vk*>(pUserCtx)->DispatchCallback(params); };
@@ -979,6 +994,9 @@ VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
     LOG_DEBUG("Prepare result: {}, frame: {}, fIndex: {}", FfxApiProxy::ReturnCodeToString(result), willDispatchFrame,
               fIndex);
 
+    if (result == FFX_API_RETURN_OK && motionSmearActive)
+        PrepareMotionSmear(fIndex, cmdBuffer, *depth, *velocity, dfgPrepare.frameTimeDelta);
+
     ImageBarrier(cmdBuffer, depth->image, depth->format, readLayout, depth->layout);
     ImageBarrier(cmdBuffer, velocity->image, velocity->format, readLayout, velocity->layout);
 
@@ -1008,6 +1026,89 @@ VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
     UiUnblendSubmitted(fIndex, unblended);
 
     return _preparedSemaphore[fIndex];
+}
+
+void FSRFG_Vk::PrepareMotionSmear(int fIndex, VkCommandBuffer cmdBuffer, const VkFGResource& depth,
+                                  const VkFGResource& velocity, float frameTimeMs)
+{
+    std::lock_guard<std::mutex> smearLock(_motionSmearMutex);
+
+    if (_motionSmear == nullptr)
+    {
+        const uint32_t presentFamily =
+            _extraQueues.size() > PresentQueue ? _extraQueues[PresentQueue].family : UINT32_MAX;
+        _motionSmear = std::make_unique<MotionSmear_Vk>("MotionSmear", _device, _physicalDevice, _gameQueueFamily,
+                                                        presentFamily);
+    }
+
+    if (!_motionSmear->IsInit())
+        return;
+
+    MotionSmear_Vk::PrepareInputs inputs {};
+    inputs.velocity = velocity.image;
+    inputs.velocityView = velocity.view;
+    inputs.velocityFormat = velocity.format;
+    inputs.velocityLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    inputs.velocityWidth = velocity.imageWidth > 0 ? velocity.imageWidth : velocity.width;
+    inputs.velocityHeight = velocity.imageHeight > 0 ? velocity.imageHeight : velocity.height;
+
+    inputs.depth = depth.image;
+    inputs.depthView = depth.view;
+    inputs.depthFormat = depth.format;
+    inputs.depthLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    inputs.depthWidth = depth.imageWidth > 0 ? depth.imageWidth : depth.width;
+    inputs.depthHeight = depth.imageHeight > 0 ? depth.imageHeight : depth.height;
+
+    inputs.renderWidth = depth.width;
+    inputs.renderHeight = depth.height;
+    inputs.displayWidth = _swapchainExtent.width;
+    inputs.displayHeight = _swapchainExtent.height;
+
+    inputs.mvScaleX = _mvScaleX[fIndex];
+    inputs.mvScaleY = _mvScaleY[fIndex];
+    inputs.displayResMVs = _contextFlags[FG_Flags::DisplayResolutionMVs];
+    inputs.invertedDepth = _contextFlags[FG_Flags::InvertedDepth];
+    inputs.reset = _reset[fIndex] != 0;
+    inputs.frameTimeMs = frameTimeMs;
+
+    _motionSmear->Prepare(cmdBuffer, (uint32_t) fIndex, inputs);
+}
+
+ffxReturnCode_t FSRFG_Vk::PresentCallback(ffxCallbackDescFrameGenerationPresent* params)
+{
+    const auto fIndex = (int) (params->frameID % BUFFER_COUNT);
+    auto cmdBuffer = (VkCommandBuffer) params->commandList;
+
+    std::lock_guard<std::mutex> smearLock(_motionSmearMutex);
+
+    MotionSmear_Vk::ApplyInputs inputs {};
+    inputs.color = (VkImage) params->currentBackBuffer.resource;
+    inputs.colorFormat = _swapchainFormat;
+    inputs.colorLayout = GetLayout(params->currentBackBuffer.state);
+    inputs.output = (VkImage) params->outputSwapChainBuffer.resource;
+    inputs.outputFormat = _swapchainFormat;
+    inputs.outputLayout = GetLayout(params->outputSwapChainBuffer.state);
+    inputs.width = _swapchainExtent.width;
+    inputs.height = _swapchainExtent.height;
+    inputs.generated = params->isGeneratedFrame;
+    inputs.frameId = params->frameID;
+
+    // Only our own copy is safe to read from FFX's present thread
+    if (!params->isGeneratedFrame && _hudlessInCopy[fIndex])
+    {
+        const auto& copy = _hudlessTarget[fIndex];
+        inputs.hudless = copy.image;
+        inputs.hudlessView = copy.view;
+        inputs.hudlessFormat = copy.format;
+        inputs.hudlessLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        inputs.hudlessWidth = copy.width;
+        inputs.hudlessHeight = copy.height;
+    }
+
+    bool written = _motionSmear != nullptr ? _motionSmear->Apply(cmdBuffer, (uint32_t) fIndex, inputs)
+                                           : MotionSmear_Vk::CopyToOutput(cmdBuffer, inputs);
+
+    return written ? FFX_API_RETURN_OK : FFX_API_RETURN_ERROR;
 }
 
 ffxReturnCode_t FSRFG_Vk::DispatchCallback(ffxDispatchDescFrameGeneration* params)

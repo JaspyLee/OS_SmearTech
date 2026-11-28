@@ -14,30 +14,10 @@
 
 using Microsoft::WRL::ComPtr;
 
+using namespace MotionSmear;
+
 namespace
 {
-// Shader flags, match the HLSL
-constexpr uint32_t PrepareFlagInvertedDepth = 1;
-constexpr uint32_t PrepareFlagHistoryValid = 2;
-constexpr uint32_t ApplyFlagWriteUiMask = 1;
-constexpr uint32_t ApplyFlagReadUiMask = 2;
-constexpr uint32_t ApplyFlagExpGhosts = 4;
-constexpr uint32_t ApplyFlagExpStretch = 8;
-constexpr uint32_t ApplyFlagExpBrush = 16;
-
-// Fixed tuning, the user facing knobs live in Config
-constexpr float RejectThreshold = 0.5f;    // relative MV change that drops smoothing history
-constexpr float DepthTolerance = 0.1f;     // 10% distance change counts as a depth edge
-constexpr float DivergencePx = 4.0f;       // neighbour MV difference that zeroes confidence
-constexpr float UiThreshold = 2.0f / 255;  // color vs hudless difference treated as UI
-constexpr uint32_t SampleCount = 12;
-constexpr float FgMultiplier = 2.0f;       // FSR FG presents one generated frame per real frame
-constexpr float GateLowFraction = 0.003f;  // displacement per base frame, fraction of the output height
-constexpr float GateHighFraction = 0.01f;  // where the smear reaches full length
-constexpr float MaxStretch = 1.5f;         // length cap relative to one base frame of displacement
-constexpr float AimRadiusFraction = 0.04f; // aim protection radius, fraction of the output height
-constexpr float BrushAmount = 0.6f;        // E4 streak strength
-
 bool IsReadOnlyShaderState(D3D12_RESOURCE_STATES InState)
 {
     return (InState & D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE) != 0 &&
@@ -293,21 +273,7 @@ bool MotionSmear_Dx12::Prepare(ID3D12GraphicsCommandList* InCmdList, UINT InFram
 
     std::lock_guard<std::mutex> lock(_mutex);
 
-    auto config = Config::Instance();
-
-    MotionSmearController::Settings settings {};
-    settings.mode = config->FGMotionSmearMode.value_or_default();
-    settings.enterFps = config->FGMotionSmearEnterFps.value_or_default();
-    settings.exitFps = config->FGMotionSmearExitFps.value_or_default();
-    settings.fullFps = config->FGMotionSmearFullFps.value_or_default();
-
-    _controller.Update(InParams.frameTimeMs, settings);
-
-    MotionSmearStatus::baseFps = _controller.SmoothedFps();
-    MotionSmearStatus::strength = _controller.Strength();
-    MotionSmearStatus::burst = _controller.Burst();
-    MotionSmearStatus::engaged = _controller.Engaged();
-    MotionSmearStatus::running = true;
+    UpdateController(_controller, InParams.frameTimeMs);
 
     const UINT index = InFrameIndex % FieldCount;
     const UINT prev = (index + FieldCount - 1) % FieldCount;
@@ -364,13 +330,7 @@ bool MotionSmear_Dx12::Prepare(ID3D12GraphicsCommandList* InCmdList, UINT InFram
     constants.DepthUVScale[1] = renderHeight / (float) depthDesc.Height;
     constants.HistUVScale[0] = historyValid ? _fieldUVScale[prev][0] : 1.0f;
     constants.HistUVScale[1] = historyValid ? _fieldUVScale[prev][1] : 1.0f;
-    constants.SmoothAlpha =
-        std::clamp(config->FGMotionSmearSmoothing.value_or_default(), 0.0f, 0.95f) * _controller.EffectiveStrength();
-    constants.RejectThreshold = RejectThreshold;
-    constants.DepthTolerance = DepthTolerance;
-    constants.DivergencePx = DivergencePx;
-    constants.Flags = (InParams.invertedDepth ? PrepareFlagInvertedDepth : 0) |
-                      (historyValid ? PrepareFlagHistoryValid : 0);
+    FillPrepareTuning(constants, _controller, InParams.invertedDepth, historyValid);
 
     const UINT prepareTable = PrepareTable(index);
     WriteSrv(prepareTable + 0, InParams.velocity, TranslateTypelessFormats(velocityDesc.Format));
@@ -461,10 +421,9 @@ bool MotionSmear_Dx12::Apply(ID3D12GraphicsCommandList* InCmdList, UINT InFrameI
 
     std::lock_guard<std::mutex> lock(_mutex);
 
-    auto config = Config::Instance();
     const UINT index = InFrameIndex % FieldCount;
     const float strength = _controller.EffectiveStrength();
-    const uint32_t debugView = (uint32_t) std::clamp(config->FGMotionSmearDebugView.value_or_default(), 0, 4);
+    const uint32_t debugView = DebugView();
 
     if (!_fieldValid[index] || _field[index].resource == nullptr || _tile[index].resource == nullptr ||
         (strength <= 0.001f && debugView == 0))
@@ -552,41 +511,16 @@ bool MotionSmear_Dx12::Apply(ID3D12GraphicsCommandList* InCmdList, UINT InFrameI
     else if (readMask)
         Transition(InCmdList, _uiMask, readState);
 
-    const float outHeight = (float) outDesc.Height;
-
     ApplyConstants constants {};
-    constants.OutSize[0] = (float) outDesc.Width;
-    constants.OutSize[1] = outHeight;
-    constants.InvOutSize[0] = 1.0f / (float) outDesc.Width;
-    constants.InvOutSize[1] = 1.0f / outHeight;
+    constants.Flags = (writeMask ? ApplyFlagWriteUiMask : 0) | (readMask ? ApplyFlagReadUiMask : 0);
+    FillApplyTuning(constants, (float) outDesc.Width, (float) outDesc.Height, _controller, InParams.frameId,
+                    InParams.generated);
     constants.FieldUVScale[0] = _fieldUVScale[index][0];
     constants.FieldUVScale[1] = _fieldUVScale[index][1];
-    constants.Strength = strength;
-    // The field holds one base frame of motion, the smear covers the shutter of one output frame
-    constants.BlurScale = std::clamp(config->FGMotionSmearShutter.value_or_default(), 0.0f, 1.0f) / FgMultiplier;
-    constants.MaskBoost = std::clamp(config->FGMotionSmearMaskBoost.value_or_default(), 0.0f, 4.0f);
-    constants.MaxBlurPx = std::clamp(config->FGMotionSmearMaxBlur.value_or_default(), 1.0f, 128.0f);
-    constants.DepthTolerance = DepthTolerance;
-    constants.UiThreshold = UiThreshold;
-    constants.SampleCount = SampleCount;
-    constants.Flags = (writeMask ? ApplyFlagWriteUiMask : 0) | (readMask ? ApplyFlagReadUiMask : 0) |
-                      (config->FGMotionSmearExpGhosts.value_or_default() ? ApplyFlagExpGhosts : 0) |
-                      (config->FGMotionSmearExpStretch.value_or_default() ? ApplyFlagExpStretch : 0) |
-                      (config->FGMotionSmearExpBrush.value_or_default() ? ApplyFlagExpBrush : 0);
-    constants.FrameIndex = (uint32_t) (InParams.frameId * 2 + (InParams.generated ? 0 : 1));
-    constants.DebugView = debugView;
     constants.RenderSize[0] = _renderSize[index][0];
     constants.RenderSize[1] = _renderSize[index][1];
     constants.TileCount[0] = (float) _tileCount[index][0];
     constants.TileCount[1] = (float) _tileCount[index][1];
-    constants.Burst = _controller.Burst();
-    constants.BurstBoost = std::clamp(config->FGMotionSmearStutterBoost.value_or_default(), 0.0f, 4.0f);
-    constants.GateLowPx = GateLowFraction * outHeight;
-    constants.GateHighPx = GateHighFraction * outHeight;
-    constants.MaxStretch = MaxStretch;
-    constants.AimProtect = std::clamp(config->FGMotionSmearAimProtect.value_or_default(), 0.0f, 1.0f);
-    constants.AimRadiusPx = AimRadiusFraction * outHeight;
-    constants.BrushAmount = BrushAmount;
 
     InCmdList->SetDescriptorHeaps(1, &_heap);
     InCmdList->SetComputeRootSignature(_rootSignature);
@@ -664,10 +598,7 @@ MotionSmear_Dx12::MotionSmear_Dx12(std::string InName, ID3D12Device* InDevice) :
 
 MotionSmear_Dx12::~MotionSmear_Dx12()
 {
-    MotionSmearStatus::running = false;
-    MotionSmearStatus::engaged = false;
-    MotionSmearStatus::strength = 0.0f;
-    MotionSmearStatus::burst = 0.0f;
+    ClearStatus();
 
     if (State::Instance().isShuttingDown)
         return;

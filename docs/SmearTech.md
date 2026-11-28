@@ -2,7 +2,7 @@
 
 > **Discipline:** the smear is there to catch frame drops, cover up stutters, and so create a smoother gameplay experience with frame generation. It is a stutter-masking tool, not a stylizer. Stylistic techniques stay as gated **Experiments**.
 
-Implementation: OptiScaler fork, `OptiScaler/shaders/motion_smear/` + hooks in `framegen/ffx/FSRFG_Dx12.cpp` (FSR FG present callback).
+Implementation: OptiScaler fork, `OptiScaler/shaders/motion_smear/` + hooks in `framegen/ffx/FSRFG_Dx12.cpp` and `framegen/ffx/FSRFG_Vk.cpp` (FSR FG present callback, DX12 and Vulkan).
 
 ## 1. Lessons from animation & stop motion, reframed for stutter masking
 
