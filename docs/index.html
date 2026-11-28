@@ -352,7 +352,7 @@
       }
     }
     if (smearSplash > 0) {
-      smearSplash = Math.max(0, smearSplash - 0.032);
+      smearSplash = Math.max(0, smearSplash - 0.018);
     }
     if (freezeLeft > 0) {
       freezeLeft--;
@@ -533,7 +533,7 @@
     // Bold "SMEAR!" splash across the screen whenever SmearTech activates or fires a burst
     if (mode === 'smear' && smearSplash > 0.01) {
       ctx.save();
-      const scale = 0.85 + (1 - smearSplash) * 0.45;
+      const scale = 0.9 + (1 - smearSplash) * 0.35;
       ctx.translate(canvas.width * 0.5, canvas.height * 0.52);
       ctx.rotate(-0.12);
       ctx.scale(scale, scale);
