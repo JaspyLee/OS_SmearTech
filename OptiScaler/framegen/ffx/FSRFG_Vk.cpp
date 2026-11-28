@@ -894,13 +894,16 @@ VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
         rectHeight = 0;
     }
 
+    const bool motionSmearActive = config->FGMotionSmearMode.value_or_default() != 0;
+
     _hudlessInCopy[fIndex] = false;
 
     if (auto hudless = GetResource(FG_ResourceType::HudlessColor, fIndex); hudless && fitsSwapchain)
     {
         // FFX only accepts a few formats close to the swapchain's, converting avoids that.
-        // The HUD shaders change and read our copy.
-        if (hudless->format != _swapchainFormat || HudCutoffThreshold().has_value() || state.fgHudlessCompare)
+        // The HUD shaders and MotionSmear read our copy.
+        if (hudless->format != _swapchainFormat || HudCutoffThreshold().has_value() || state.fgHudlessCompare ||
+            motionSmearActive)
         {
             // Already copied by SetResource in the right format, no need for another one
             if (auto own = OwnCopy(*hudless, (int) fIndex); own != nullptr && hudless->format == _swapchainFormat)
@@ -920,7 +923,13 @@ VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
         }
 
         if (auto hudlessState = hudless ? GetFfxState(hudless->layout) : std::nullopt; hudlessState.has_value())
+        {
             fgConfig.HUDLessColor = GetFfxResource(*hudless, hudlessState.value());
+            if (fgConfig.HUDLessColor.description.format == FFX_API_SURFACE_FORMAT_R8G8B8A8_SRGB)
+                fgConfig.HUDLessColor.description.format = FFX_API_SURFACE_FORMAT_R8G8B8A8_UNORM;
+            else if (fgConfig.HUDLessColor.description.format == FFX_API_SURFACE_FORMAT_B8G8R8A8_SRGB)
+                fgConfig.HUDLessColor.description.format = FFX_API_SURFACE_FORMAT_B8G8R8A8_UNORM;
+        }
         else if (hudless)
             LOG_WARN("Hudless layout {} isn't supported", magic_enum::enum_name(hudless->layout));
     }
@@ -931,8 +940,6 @@ VkSemaphore FSRFG_Vk::Dispatch(const VkPresentInfoKHR* pPresentInfo)
         config->FGRectTop.value_or(_interpolationTop[fIndex].value_or((_swapchainExtent.height - rectHeight) / 2));
     fgConfig.generationRect.width = config->FGRectWidth.value_or(rectWidth);
     fgConfig.generationRect.height = config->FGRectHeight.value_or(rectHeight);
-
-    const bool motionSmearActive = config->FGMotionSmearMode.value_or_default() != 0;
 
     if (motionSmearActive)
     {
