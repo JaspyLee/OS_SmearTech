@@ -1,12 +1,12 @@
 <div align="center">
 
-  # OS_SmearTech — *You Don't Pat a Frame Drop. MEN SMEAR.*
+  # OS_*SmearTech* — *You Don't Pat a Frame Drop. MEN SMEAR.*
 
   <a href="https://jaspylee.github.io/OS_SmearTech/">
     <img src="docs/assets/smear_toast.gif" alt="OS_SmearTech — Men Smear!" width="640" />
   </a>
 
-  **OptiScaler fork adding SmearTech** (DX12 & Vulkan OptiFG stutter-masking motion smear).  
+  **OptiScaler fork adding *SmearTech*** (DX12 & Vulkan OptiFG stutter-masking motion smear).  
   [**Interactive Splash Page**](https://jaspylee.github.io/OS_SmearTech/) · [**Design Notes**](docs/SmearTech.md)
 
 </div>

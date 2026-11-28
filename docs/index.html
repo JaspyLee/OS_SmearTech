@@ -41,7 +41,7 @@
     font-weight: 900; letter-spacing: 0.08em; font-size: 1.1rem;
     text-transform: uppercase;
   }
-  .brand span { color: var(--butter); }
+  .brand span { color: var(--butter); font-style: italic; }
   nav { display: flex; gap: 18px; font-size: 0.95rem; font-weight: 600; }
 
   /* Hero */
@@ -175,7 +175,7 @@
       </blockquote>
       <p class="sub">
         When base framerate tanks or a hitch strikes under Frame Generation, timid interpolation stutters and ghosts.
-        <strong>SmearTech</strong> reads the game's motion vectors, depth, and frame-time spikes to lay down a decisive,
+        <strong><em>SmearTech</em></strong> reads the game's motion vectors, depth, and frame-time spikes to lay down a decisive,
         trailing, confidence-boosted smear — bridging the gap so gameplay stays butter-smooth (toast survival not guaranteed).
       </p>
       <div class="cta-row">
@@ -199,7 +199,7 @@
       <h2>Interactive Toast Eviscerator™</h2>
       <div class="controls">
         <button class="pill danger" id="btn-pat">Off (Judder)</button>
-        <button class="pill active" id="btn-smear">SmearTech</button>
+        <button class="pill active" id="btn-smear"><em>SmearTech</em></button>
         <button class="pill" id="btn-hitch">Inject Hitch Series</button>
         <button class="pill" id="btn-reset">Fresh Toast</button>
       </div>
@@ -236,13 +236,13 @@
     <h2>Quick Start (Without Ruining Brunch)</h2>
     <ul>
       <li>Drop <code>OptiScaler.dll</code> (built from the <code>smeartech</code> branch) into any DX12 or Vulkan game supported by OptiFG.</li>
-      <li>Press <code>Insert</code> in-game → <strong>FSR FG Settings → SmearTech Motion Smear</strong>.</li>
+      <li>Press <code>Insert</code> in-game → <strong>FSR FG Settings → <em>SmearTech</em> Motion Smear</strong>.</li>
       <li>Set <strong>Mode</strong> to <code>Adaptive</code> (engages below 45 fps with hysteresis + stutter bursts) and dial in <strong>Shutter</strong>, <strong>Stutter boost</strong>, and <strong>Aim protection</strong>.</li>
     </ul>
   </section>
 
   <footer>
-    <span>OS_SmearTech · GPL-3.0 fork of OptiScaler</span>
+    <span>OS_<em>SmearTech</em> · GPL-3.0 fork of OptiScaler</span>
     <span><a href="https://github.com/JaspyLee/OS_SmearTech">github.com/JaspyLee/OS_SmearTech</a></span>
   </footer>
 </div>
@@ -285,7 +285,7 @@
   }
 
   function updateStatus() {
-    const label = mode === 'smear' ? 'SmearTech' : 'Off (Judder)';
+    const label = mode === 'smear' ? '<em>SmearTech</em>' : 'Off (Judder)';
     const stormTag = stormFrames > 0 ? ' · <strong>HITCH SERIES ACTIVE</strong>' : '';
     statusText.innerHTML = `Mode: <strong>${label}</strong> · Burst: <strong>${Math.round(burst * 100)}%</strong> · Toast pierced: <strong>${pierces}</strong>${stormTag}`;
   }
